@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Budgetcirkel</title>
+
+  <!-- iOS PWA & hemskärmsinställningar -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Budgetcirkel">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0d12">
+
+  <!-- Inline SVG-ikon för flik och hemskärm -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%230b0d12'/%3E%3Ccircle cx='60' cy='60' r='42' fill='%231b212d' stroke='%23283142' stroke-width='3'/%3E%3Cpath d='M60 60 L60 18 A42 42 0 0 1 99.9 73 Z' fill='%233b82f6'/%3E%3Cpath d='M60 60 L99.9 73 A42 42 0 0 1 40 96.9 Z' fill='%2314b8a6'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230b0d12'/%3E%3Ccircle cx='90' cy='90' r='62' fill='%231b212d' stroke='%23283142' stroke-width='4'/%3E%3Cpath d='M90 90 L90 28 A62 62 0 0 1 149 109 Z' fill='%233b82f6'/%3E%3Cpath d='M90 90 L149 109 A62 62 0 0 1 60 144.4 Z' fill='%2314b8a6'/%3E%3C/svg%3E">
+
+  <style>
+    /* =========================================================================
+       Design Tokens & Basstilar (Minimalistiskt mörkt tema)
+       ========================================================================= */
+    :root {
+      --bg: #0b0d12;
+      --card: #141821;
+      --surface: #1b212d;
+      --surface-hover: #212938;
+      --border: #232a38;
+      --border-strong: #303a4d;
+
+      --text: #f3f5f8;
+      --text-secondary: #9aa4b5;
+      --text-muted: #697489;
+
+      --kvar-fill: #1b212d;
+      --kvar-stroke: #2a3345;
+
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #34d399;
+      --green-bg: rgba(52, 211, 153, 0.12);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.12);
+      --red: #f87171;
+      --red-strong: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% -12%, #151c2a 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.4;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-bottom: max(84px, calc(env(safe-area-inset-bottom) + 68px));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================================
+       Layout-behållare (mobiloptimerad, centrerad)
+       ========================================================================= */
+    .app-shell {
+      width: 100%;
+      max-width: 448px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 15px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.32);
+    }
+
+    /* =========================================================================
+       1. Minimalistisk Header Bar (Budgettak t.v., Tid + Nollställ t.h.)
+       ========================================================================= */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 2px 0;
+      min-height: 40px;
+    }
+
+    .cap-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 6px 8px 6px 4px;
+      min-height: 38px;
+      color: var(--text);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .cap-trigger:hover,
+    .cap-trigger:active {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+    }
+
+    .cap-value {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .cap-pencil {
+      width: 13px;
+      height: 13px;
+      color: var(--text-muted);
+      transition: color 0.15s ease;
+    }
+
+    .cap-trigger:hover .cap-pencil {
+      color: var(--text-secondary);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Minimalistisk tidsindikator utan tung ram */
+    .reset-age {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 4px 4px;
+      letter-spacing: 0.01em;
+      user-select: none;
+    }
+
+    .top-sep {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .reset-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      min-height: 36px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .reset-icon-btn:hover,
+    .reset-icon-btn:active {
+      background: var(--red-bg);
+      border-color: rgba(239, 68, 68, 0.32);
+      color: var(--red);
+    }
+
+    .reset-icon-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* =========================================================================
+       2. Kompakt Hero-kort med SVG-cirkel & nyckeltal
+       ========================================================================= */
+    .hero-card {
+      padding: 14px 16px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hero-stats {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-remaining-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .hero-remaining {
+      font-size: 1.72rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      color: var(--text);
+      transition: color 0.2s ease;
+    }
+
+    .hero-remaining.is-healthy {
+      color: var(--text);
+    }
+
+    .hero-remaining.is-low {
+      color: var(--amber);
+    }
+
+    .hero-remaining.is-over {
+      color: var(--red);
+      font-size: 1.48rem;
+    }
+
+    .hero-remaining-suffix {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .hero-spent-meta {
+      font-size: 0.79rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Live förhandsvisningsrad i hero när användaren skriver belopp */
+    .live-delta-line {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(59, 130, 246, 0.11);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      font-size: 0.8rem;
+      color: #dbeafe;
+      animation: fadeSlideIn 0.15s ease-out;
+    }
+
+    .live-delta-line.visible {
+      display: flex;
+    }
+
+    .live-delta-line.is-low {
+      background: var(--amber-bg);
+      border-color: rgba(251, 191, 36, 0.35);
+      color: #fef3c7;
+    }
+
+    .live-delta-line.is-over {
+      background: var(--red-bg);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #fecaca;
+    }
+
+    .live-delta-line strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .live-delta-pct {
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .live-delta-line.is-over .live-delta-pct {
+      color: #fca5a5;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Kompakt cirkeldiagram (196px så inmatningsfält syns direkt på mobil) */
+    .pie-stage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2px 0;
+    }
+
+    .pie-wrap {
+      width: 196px;
+      height: 196px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pie-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.42));
+      transition: filter 0.2s ease;
+    }
+
+    .pie-svg.is-over {
+      filter: drop-shadow(0 0 18px rgba(239, 68, 68, 0.36));
+    }
+
+    .pie-slice {
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, filter 0.18s ease;
+      transform-origin: 100px 100px;
+    }
+
+    .pie-slice:hover {
+      filter: brightness(1.1);
+    }
+
+    .pie-slice.is-dimmed {
+      opacity: 0.42;
+    }
+
+    .pie-slice.is-preview {
+      animation: previewBreath 1.5s ease-in-out infinite;
+    }
+
+    @keyframes previewBreath {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    /* Diskret enradig tårtbits-inspektör */
+    .slice-pill-bar {
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .slice-pill-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.79rem;
+      max-width: 100%;
+    }
+
+    .slice-pill-content.is-over {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    .slice-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .slice-pill-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slice-pill-val {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .slice-pill-pct {
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .slice-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       3. Snabbtillägg-kort (Högt upp direkt under cirkeln)
+       ========================================================================= */
+    .quick-add-card {
+      padding: 14px 15px;
+    }
+
+    .quick-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Kompakt 2-kolumns inmatning: Belopp + Kategori */
+    .input-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+      gap: 8px;
+    }
+
+    .field-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .field-input {
+      width: 100%;
+      height: 46px;
+      background: #0d1017;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0 13px;
+      font-size: 1rem; /* >=16px förhindrar auto-zoom i iOS Safari */
+      font-weight: 500;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .field-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+
+    .amount-input {
+      padding-right: 34px;
+      font-weight: 700;
+    }
+
+    .input-suffix {
+      position: absolute;
+      right: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Dynamiska kategoriförslag (visas ENDAST när köp loggats i nuvarande period) */
+    .suggestions-row {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .suggestions-row.visible {
+      display: flex;
+    }
+
+    .suggestion-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      min-height: 30px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .suggestion-pill:hover,
+    .suggestion-pill:active {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .suggestion-pill.is-active {
+      border-color: var(--pill-color, var(--accent));
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .suggestion-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Diskret valfri notering (expanderbar för ultrakompakt standardvy) */
+    .note-row {
+      display: none;
+      animation: fadeSlideIn 0.14s ease-out;
+    }
+
+    .note-row.visible {
+      display: block;
+    }
+
+    .note-input {
+      height: 40px;
+      font-size: 0.94rem;
+    }
+
+    .form-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-note-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 46px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-note-toggle:hover,
+    .btn-note-toggle:active {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .btn-note-toggle.is-open {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .btn-submit {
+      flex: 1;
+      height: 46px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
+      transition: filter 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .btn-submit:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-submit:active {
+      transform: scale(0.985);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.45;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .form-error {
+      display: none;
+      font-size: 0.79rem;
+      color: var(--red);
+      margin-top: -2px;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    /* =========================================================================
+       4. Fördelning & Historik (Under formuläret)
+       ========================================================================= */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .section-meta {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .breakdown-card {
+      display: none;
+    }
+
+    .breakdown-card.visible {
+      display: block;
+    }
+
+    .summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-height: 40px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: 1px solid transparent;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .summary-row:hover,
+    .summary-row.is-selected {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: var(--border);
+    }
+
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .summary-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .summary-name {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .summary-count {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .summary-right {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .summary-amount {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .summary-pct {
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      min-width: 42px;
+      text-align: right;
+    }
+
+    /* Historiklista */
+    .expense-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 18px 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .expense-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 8px 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: border-color 0.15s ease;
+    }
+
+    .expense-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .expense-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .expense-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .expense-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .expense-cat {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .expense-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      min-width: 0;
+    }
+
+    .expense-note {
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .expense-time {
+      flex-shrink: 0;
+    }
+
+    .expense-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .expense-amount {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .btn-delete {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-delete:hover,
+    .btn-delete:active {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    /* =========================================================================
+       Modals (Ändra budgettak & Bekräfta nollställning)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 13, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.14s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #151a24;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+      animation: modalPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-title {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .modal-desc {
+      margin: 0 0 14px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .modal-actions > button {
+      flex: 1;
+      height: 44px;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .btn-cancel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-cancel:hover,
+    .btn-cancel:active {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      border: none;
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 14px rgba(220, 38, 38, 0.32);
+      transition: filter 0.15s ease;
+    }
+
+    .btn-danger:hover {
+      filter: brightness(1.08);
+    }
+
+    /* =========================================================================
+       Toast-notis (4 sekunders Ångra vid radering)
+       ========================================================================= */
+    .toast-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+      transform: translateX(-50%) translateY(130%);
+      width: calc(100% - 28px);
+      max-width: 420px;
+      z-index: 120;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .toast-wrap.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .toast {
+      background: #1d2433;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .toast-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toast-undo {
+      flex-shrink: 0;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.42);
+      color: #93c5fd;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      min-height: 32px;
+      border-radius: var(--radius-sm);
+    }
+
+    .toast-undo:hover,
+    .toast-undo:active {
+      background: rgba(59, 130, 246, 0.3);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- =======================================================================
+         1. MINIMALISTISK HEADER: Budgettak t.v. | Tid sedan nollställning & Nollställ t.h.
+         ======================================================================= -->
+    <header class="top-bar" aria-label="Budgetinställningar">
+      <button type="button" class="cap-trigger tabular" id="openBudgetModalBtn" aria-label="Ändra budgettak">
+        <span class="cap-value" id="headerCapValue">2 747 kr</span>
+        <svg class="cap-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+      </button>
+
+      <div class="top-right">
+        <span class="reset-age tabular" id="resetAgeText" title="0 dagar sedan senaste nollställning" aria-label="0 dagar sedan senaste nollställning">Idag</span>
+        <span class="top-sep" aria-hidden="true"></span>
+        <button type="button" class="reset-icon-btn" id="openResetModalBtn" aria-label="Nollställ period">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Nollställ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         2. KOMPAKT HERO-CIRKEL: Kvarvarande belopp + 196px SVG-tårta
+         ======================================================================= -->
+    <section class="card hero-card" aria-label="Budgetcirkel">
+      <div class="hero-stats">
+        <div class="hero-remaining-wrap">
+          <span class="hero-remaining tabular" id="heroRemaining">2 747 kr</span>
+          <span class="hero-remaining-suffix" id="heroRemainingSuffix">kvar</span>
+        </div>
+        <span class="hero-spent-meta tabular" id="heroSpentMeta">0 kr spenderat</span>
+      </div>
+
+      <!-- Live "Är det värt det?"-rad (visas när användaren skriver ett belopp) -->
+      <div class="live-delta-line" id="liveDeltaLine" role="status" aria-live="polite"></div>
+
+      <div class="pie-stage">
+        <div class="pie-wrap">
+          <svg class="pie-svg" id="pieSvg" viewBox="0 0 200 200" role="img" aria-label="Cirkeldiagram för budget">
+            <defs>
+              <!-- Randigt mönster för live-förhandsvisning -->
+              <pattern id="previewHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect id="previewHatchBg" width="8" height="8" fill="#3b82f6" fill-opacity="0.34"/>
+                <line id="previewHatchLine" x1="0" y1="0" x2="0" y2="8" stroke="#60a5fa" stroke-width="3.2" stroke-opacity="0.95"/>
+              </pattern>
+            </defs>
+            <circle cx="100" cy="100" r="92" fill="none" stroke="#232a38" stroke-width="1.2" id="pieOuterRing"/>
+            <g id="pieSlicesGroup"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Enradig inspektör för vald tårtbit -->
+      <div class="slice-pill-bar" id="sliceInspector" aria-live="polite">
+        <span class="slice-hint">Tryck på cirkeln för detaljer</span>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         3. SNABBTILLÄGG: Högt upp direkt under cirkeln (inga förvalda kategorier)
+         ======================================================================= -->
+    <section class="card quick-add-card" aria-label="Lägg till kostnad">
+      <form class="quick-form" id="expenseForm" novalidate>
+        <div class="input-row">
+          <div class="field-wrap">
+            <input
+              type="text"
+              inputmode="decimal"
+              id="amountInput"
+              class="field-input amount-input tabular"
+              placeholder="Belopp"
+              autocomplete="off"
+              aria-label="Belopp i kronor"
+            >
+            <span class="input-suffix">kr</span>
+          </div>
+
+          <div class="field-wrap">
+            <input
+              type="text"
+              id="categoryInput"
+              class="field-input"
+              placeholder="Kategori"
+              maxlength="32"
+              autocomplete="off"
+              aria-label="Kategori"
+            >
+          </div>
+        </div>
+
+        <!-- Egna tidigare kategorier i denna period (dold när inga köp finns) -->
+        <div class="suggestions-row" id="suggestionsRow" aria-label="Tidigare kategorier"></div>
+
+        <!-- Valfri notering (expanderbar) -->
+        <div class="note-row" id="noteRow">
+          <input
+            type="text"
+            id="noteInput"
+            class="field-input note-input"
+            placeholder="Valfri notering"
+            maxlength="64"
+            autocomplete="off"
+            aria-label="Valfri notering"
+          >
+        </div>
+
+        <div class="form-error" id="formError" role="alert"></div>
+
+        <div class="form-footer">
+          <button type="button" class="btn-note-toggle" id="noteToggleBtn" aria-expanded="false">
+            <span id="noteToggleText">+ Notering</span>
+          </button>
+          <button type="submit" class="btn-submit" id="submitBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>Lägg till</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- =======================================================================
+         4. FÖRDELNING & HISTORIK (Under formuläret)
+         ======================================================================= -->
+    <section class="card breakdown-card" id="breakdownCard" aria-label="Kategorifördelning">
+      <div class="section-header">
+        <h2 class="section-title">Fördelning</h2>
+        <span class="section-meta tabular" id="breakdownMeta"></span>
+      </div>
+      <div class="summary-list" id="summaryList"></div>
+    </section>
+
+    <section class="card" aria-label="Loggade köp">
+      <div class="section-header">
+        <h2 class="section-title">Köp</h2>
+        <span class="section-meta tabular" id="expenseCountMeta">0 st</span>
+      </div>
+      <div class="expense-list" id="expenseList"></div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       MODAL 1: Ändra budgettak
+       ========================================================================= -->
+  <div class="modal-backdrop" id="budgetModal" role="dialog" aria-modal="true" aria-labelledby="budgetModalTitle">
+    <div class="modal-card">
+      <h3 class="modal-title" id="budgetModalTitle">Ändra budgettak</h3>
+      <p class="modal-desc">Ange beloppet som hela cirkeln ska motsvara. Dina loggade köp påverkas inte.</p>
+      <form id="budgetModalForm" novalidate>
+        <div class="field-wrap">
+          <input
+            type="text"
+            inputmode="decimal"
+            id="budgetCapInput"
+            class="field-input amount-input tabular"
+            placeholder="2747"
+            autocomplete="off"
+            aria-label="Nytt budgettak i kronor"
+          >
+          <span class="input-suffix">kr</span>
+        </div>
+        <div class="form-error" id="budgetModalError" role="alert" style="margin-top:8px;"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" id="cancelBudgetModalBtn">Avbryt</button>
+          <button type="submit" class="btn-submit" style="height:44px;">Spara</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: Bekräfta nollställning
+       ========================================================================= -->
+  <div class="modal-backdrop" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-card">
+      <h3 class="modal-title" id="resetModalTitle">Nollställa perioden?</h3>
+      <p class="modal-desc" id="resetModalDesc">Alla loggade köp rensas och räknaren börjar om från idag. Ditt budgettak sparas.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" id="cancelResetModalBtn">Avbryt</button>
+        <button type="button" class="btn-danger" id="confirmResetBtn">Nollställ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TOAST: 4 sekunders notis med Ångra-knapp vid radering
+       ========================================================================= -->
+  <div class="toast-wrap" id="toastWrap" role="status" aria-live="polite">
+    <div class="toast">
+      <span class="toast-text" id="toastText"></span>
+      <button type="button" class="toast-undo" id="toastUndoBtn" style="display:none;">Ångra</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         Konstanter & färgpalett för användarskapade kategorier
+         ======================================================================= */
+      const STORAGE_KEY = 'budgetcirkel_data_v2';
+      const DEFAULT_BUDGET_CAP = 2747;
+
+      // Utvald mörk-tema-palett med tydlig kontrast mellan intilliggande tårtbitar
+      const ACCENT_PALETTE = [
+        '#3b82f6', // Elektrisk blå
+        '#14b8a6', // Turkos
+        '#f59e0b', // Bärnsten
+        '#a855f7', // Violett
+        '#f43f5e', // Korallrosa
+        '#22c55e', // Smaragd
+        '#06b6d4', // Cyan
+        '#f97316', // Orange
+        '#ec4899', // Rosa
+        '#84cc16', // Lime
+        '#6366f1', // Indigo
+        '#eab308'  // Guld
+      ];
+
+      const KVAR_FILL = '#1b212d';
+      const KVAR_STROKE = '#2a3345';
+      const OVER_COLOR = '#ef4444';
+      const SV_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+      /* =======================================================================
+         Applikationstillstånd
+         ======================================================================= */
+      let state = loadState();
+      let inspectedKey = null; // Aktivt markerad tårtbit
+      let hoveredKey = null;   // Hover-markering på desktop
+      let isNoteOpen = false;  // Om valfritt noteringsfält är utfällt
+
+      // Tillstånd för Ångra-funktion vid radering
+      let lastDeletedExpense = null;
+      let lastDeletedIndex = -1;
+      let toastTimer = null;
+
+      /* =======================================================================
+         DOM-referenser
+         ======================================================================= */
+      const dom = {
+        openBudgetModalBtn: document.getElementById('openBudgetModalBtn'),
+        headerCapValue: document.getElementById('headerCapValue'),
+        resetAgeText: document.getElementById('resetAgeText'),
+        openResetModalBtn: document.getElementById('openResetModalBtn'),
+
+        heroRemaining: document.getElementById('heroRemaining'),
+        heroRemainingSuffix: document.getElementById('heroRemainingSuffix'),
+        heroSpentMeta: document.getElementById('heroSpentMeta'),
+        liveDeltaLine: document.getElementById('liveDeltaLine'),
+
+        pieSvg: document.getElementById('pieSvg'),
+        pieOuterRing: document.getElementById('pieOuterRing'),
+        pieSlicesGroup: document.getElementById('pieSlicesGroup'),
+        previewHatchBg: document.getElementById('previewHatchBg'),
+        previewHatchLine: document.getElementById('previewHatchLine'),
+        sliceInspector: document.getElementById('sliceInspector'),
+
+        expenseForm: document.getElementById('expenseForm'),
+        amountInput: document.getElementById('amountInput'),
+        categoryInput: document.getElementById('categoryInput'),
+        suggestionsRow: document.getElementById('suggestionsRow'),
+        noteRow: document.getElementById('noteRow'),
+        noteInput: document.getElementById('noteInput'),
+        noteToggleBtn: document.getElementById('noteToggleBtn'),
+        noteToggleText: document.getElementById('noteToggleText'),
+        formError: document.getElementById('formError'),
+        submitBtn: document.getElementById('submitBtn'),
+
+        breakdownCard: document.getElementById('breakdownCard'),
+        breakdownMeta: document.getElementById('breakdownMeta'),
+        summaryList: document.getElementById('summaryList'),
+
+        expenseCountMeta: document.getElementById('expenseCountMeta'),
+        expenseList: document.getElementById('expenseList'),
+
+        budgetModal: document.getElementById('budgetModal'),
+        budgetModalForm: document.getElementById('budgetModalForm'),
+        budgetCapInput: document.getElementById('budgetCapInput'),
+        budgetModalError: document.getElementById('budgetModalError'),
+        cancelBudgetModalBtn: document.getElementById('cancelBudgetModalBtn'),
+
+        resetModal: document.getElementById('resetModal'),
+        resetModalDesc: document.getElementById('resetModalDesc'),
+        cancelResetModalBtn: document.getElementById('cancelResetModalBtn'),
+        confirmResetBtn: document.getElementById('confirmResetBtn'),
+
+        toastWrap: document.getElementById('toastWrap'),
+        toastText: document.getElementById('toastText'),
+        toastUndoBtn: document.getElementById('toastUndoBtn')
+      };
+
+      /* =======================================================================
+         Hjälpfunktioner: Formatering, normalisering & lokal lagring
+         ======================================================================= */
+
+      /**
+       * Normaliserar kategorinamn för skiftlägesokänslig sammanslagning.
+       */
+      function normalizeCategory(name) {
+        return String(name || '').trim().toLowerCase();
+      }
+
+      /**
+       * Formaterar belopp med mellanslag som tusentalsavgränsare (t.ex. "2 747 kr").
+       */
+      function formatKr(value) {
+        if (!Number.isFinite(value)) return '0 kr';
+        const rounded = Math.round(value * 100) / 100;
+        const isWhole = Math.abs(rounded - Math.round(rounded)) < 0.005;
+        const absRounded = Math.abs(rounded);
+        const formatted = new Intl.NumberFormat('sv-SE', {
+          minimumFractionDigits: isWhole ? 0 : 2,
+          maximumFractionDigits: isWhole ? 0 : 2
+        }).format(absRounded);
+        const sign = rounded < -0.005 ? '-' : '';
+        return `${sign}${formatted} kr`;
+      }
+
+      /**
+       * Formaterar procentandel enligt svensk standard.
+       */
+      function formatPct(pct) {
+        if (!Number.isFinite(pct)) return '0 %';
+        const rounded = Math.round(pct * 10) / 10;
+        const isWhole = Math.abs(rounded - Math.round(rounded)) < 0.05;
+        return `${new Intl.NumberFormat('sv-SE', {
+          minimumFractionDigits: isWhole ? 0 : 1,
+          maximumFractionDigits: 1
+        }).format(rounded)} %`;
+      }
+
+      /**
+       * Tolkar användarinmatning för belopp (stöder både komma och punkt).
+       */
+      function parseAmount(rawValue) {
+        if (rawValue === null || rawValue === undefined) return 0;
+        const cleaned = String(rawValue).trim().replace(/\s+/g, '').replace(',', '.');
+        if (!cleaned) return 0;
+        const num = Number(cleaned);
+        if (!Number.isFinite(num) || num <= 0) return 0;
+        return Math.round(num * 100) / 100;
+      }
+
+      /**
+       * Beräknar antal kalenderdagar sedan senaste nollställning.
+       */
+      function getDaysSince(isoString) {
+        try {
+          const resetDate = new Date(isoString);
+          if (isNaN(resetDate.getTime())) return 0;
+          const now = new Date();
+          const startReset = new Date(resetDate.getFullYear(), resetDate.getMonth(), resetDate.getDate());
+          const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          return Math.max(0, Math.round((startNow.getTime() - startReset.getTime()) / 86400000));
+        } catch (err) {
+          return 0;
+        }
+      }
+
+      /**
+       * Formaterar datum för tooltip (t.ex. "26 nov").
+       */
+      function formatShortDate(isoString) {
+        try {
+          const d = new Date(isoString);
+          if (isNaN(d.getTime())) return '';
+          return `${d.getDate()} ${SV_MONTHS[d.getMonth()]}`;
+        } catch (err) {
+          return '';
+        }
+      }
+
+      /**
+       * Formaterar kort tidstämpel för ett loggat köp.
+       */
+      function formatExpenseTime(isoString) {
+        try {
+          const d = new Date(isoString);
+          if (isNaN(d.getTime())) return '';
+          const now = new Date();
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          const timeStr = `${hh}:${mm}`;
+
+          const startD = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const diffDays = Math.round((startNow.getTime() - startD.getTime()) / 86400000);
+
+          if (diffDays === 0) return `Idag ${timeStr}`;
+          if (diffDays === 1) return `Igår ${timeStr}`;
+          return `${d.getDate()} ${SV_MONTHS[d.getMonth()]} ${timeStr}`;
+        } catch (err) {
+          return '';
+        }
+      }
+
+      /**
+       * Enkel HTML-escaping för användartext.
+       */
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /**
+       * Hämtar eller auto-tilldelar en distinkt färg för en kategori.
+       */
+      function getCategoryColor(categoryName, persistIfMissing) {
+        const norm = normalizeCategory(categoryName);
+        if (!norm) return ACCENT_PALETTE[0];
+        if (state.categoryColors[norm]) {
+          return state.categoryColors[norm];
+        }
+
+        // Hitta första oanvända färgen i paletten bland aktiva kategorier
+        const activeColors = new Set();
+        state.expenses.forEach((e) => {
+          const c = state.categoryColors[normalizeCategory(e.category)];
+          if (c) activeColors.add(c);
+        });
+
+        let chosen = ACCENT_PALETTE.find((hex) => !activeColors.has(hex));
+        if (!chosen) {
+          const usedCount = Object.keys(state.categoryColors).length;
+          chosen = ACCENT_PALETTE[usedCount % ACCENT_PALETTE.length];
+        }
+
+        if (persistIfMissing) {
+          state.categoryColors[norm] = chosen;
+        }
+        return chosen;
+      }
+
+      /**
+       * Returnerar befintligt skrivsätt för en kategori om den redan finns bland loggade köp.
+       */
+      function resolveCanonicalCategory(rawName) {
+        const clean = String(rawName || '').trim();
+        const norm = normalizeCategory(clean);
+        if (!norm) return '';
+
+        const match = state.expenses.find((e) => normalizeCategory(e.category) === norm);
+        return match ? match.category : clean;
+      }
+
+      /**
+       * Läser in tillstånd från localStorage (startar helt utan förvalda kategorier).
+       */
+      function loadState() {
+        const fallback = {
+          budgetCap: DEFAULT_BUDGET_CAP,
+          expenses: [],
+          categoryColors: {},
+          lastResetAt: new Date().toISOString()
+        };
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback));
+            return fallback;
+          }
+          const parsed = JSON.parse(raw);
+          const budgetCap = Number(parsed.budgetCap);
+          const expenses = Array.isArray(parsed.expenses)
+            ? parsed.expenses.filter(
+                (e) =>
+                  e &&
+                  Number.isFinite(Number(e.amount)) &&
+                  Number(e.amount) > 0 &&
+                  typeof e.category === 'string' &&
+                  e.category.trim().length > 0
+              )
+            : [];
+          const categoryColors =
+            parsed.categoryColors && typeof parsed.categoryColors === 'object'
+              ? parsed.categoryColors
+              : {};
+          const lastResetAt =
+            typeof parsed.lastResetAt === 'string' && !isNaN(new Date(parsed.lastResetAt).getTime())
+              ? parsed.lastResetAt
+              : new Date().toISOString();
+
+          return {
+            budgetCap: Number.isFinite(budgetCap) && budgetCap > 0 ? budgetCap : DEFAULT_BUDGET_CAP,
+            expenses,
+            categoryColors,
+            lastResetAt
+          };
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      /**
+       * Sparar tillstånd till localStorage.
+       */
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignorera lagringsfel i t.ex. privat surfläge
+        }
+      }
+
+      /* =======================================================================
+         Datamodell för cirkeldiagram, sammanslagning & live-förhandsvisning
+         ======================================================================= */
+
+      /**
+       * Hämtar aktuell live-förhandsvisning utifrån belopp- och kategorifältet.
+       */
+      function getLivePreview() {
+        const amount = parseAmount(dom.amountInput.value);
+        const typedCat = dom.categoryInput.value.trim();
+        const resolvedCat = typedCat ? resolveCanonicalCategory(typedCat) : 'Nytt köp';
+        const color = typedCat
+          ? getCategoryColor(resolvedCat, false)
+          : getCategoryColor('__preview_next__', false);
+
+        return {
+          active: amount > 0,
+          amount,
+          category: resolvedCat,
+          hasCategory: typedCat.length > 0,
+          color
+        };
+      }
+
+      /**
+       * Slår ihop kostnader per kategori och bygger cirkelns tårtbitar.
+       */
+      function computeModel() {
+        const budgetCap = Math.max(1, state.budgetCap);
+        const merged = new Map();
+
+        state.expenses.forEach((exp) => {
+          const norm = normalizeCategory(exp.category);
+          if (!norm) return;
+          if (!merged.has(norm)) {
+            merged.set(norm, {
+              key: `cat:${norm}`,
+              type: 'category',
+              label: exp.category.trim(),
+              amount: 0,
+              count: 0,
+              color: getCategoryColor(exp.category, true)
+            });
+          }
+          const entry = merged.get(norm);
+          entry.amount = Math.round((entry.amount + Number(exp.amount)) * 100) / 100;
+          entry.count += 1;
+        });
+
+        // Största kategori först
+        const categories = Array.from(merged.values()).sort((a, b) => {
+          if (b.amount !== a.amount) return b.amount - a.amount;
+          return a.label.localeCompare(b.label, 'sv');
+        });
+
+        const totalSpent = Math.round(
+          categories.reduce((sum, item) => sum + item.amount, 0) * 100
+        ) / 100;
+
+        const preview = getLivePreview();
+        const projectedSpent = Math.round((totalSpent + (preview.active ? preview.amount : 0)) * 100) / 100;
+        const remainingActual = Math.round((budgetCap - totalSpent) * 100) / 100;
+        const remainingProjected = Math.round((budgetCap - projectedSpent) * 100) / 100;
+
+        const isOverActual = totalSpent > budgetCap + 0.004;
+        const isOverProjected = projectedSpent > budgetCap + 0.004;
+        const circleBase = isOverProjected ? projectedSpent : budgetCap;
+
+        const slices = [];
+
+        categories.forEach((cat) => {
+          slices.push({
+            ...cat,
+            pctOfBudget: (cat.amount / budgetCap) * 100,
+            shareOfCircle: cat.amount / circleBase
+          });
+        });
+
+        if (preview.active) {
+          slices.push({
+            key: 'preview',
+            type: 'preview',
+            label: preview.category,
+            amount: preview.amount,
+            color: isOverProjected ? OVER_COLOR : preview.color,
+            pctOfBudget: (preview.amount / budgetCap) * 100,
+            shareOfCircle: preview.amount / circleBase
+          });
+        }
+
+        if (remainingProjected > 0.004) {
+          slices.push({
+            key: 'kvar',
+            type: 'kvar',
+            label: 'Kvar',
+            amount: remainingProjected,
+            color: KVAR_FILL,
+            pctOfBudget: (remainingProjected / budgetCap) * 100,
+            shareOfCircle: remainingProjected / circleBase
+          });
+        }
+
+        return {
+          budgetCap,
+          categories,
+          totalSpent,
+          projectedSpent,
+          remainingActual,
+          remainingProjected,
+          isOverActual,
+          isOverProjected,
+          preview,
+          slices
+        };
+      }
+
+      /* =======================================================================
+         SVG-geometri för tårtbitar
+         ======================================================================= */
+
+      function describeSlicePath(cx, cy, r, startDeg, endDeg) {
+        const startRad = ((startDeg - 90) * Math.PI) / 180;
+        const endRad = ((endDeg - 90) * Math.PI) / 180;
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+        return `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
+      }
+
+      function createSvgEl(tag, attrs) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attrs).forEach((key) => el.setAttribute(key, String(attrs[key])));
+        return el;
+      }
+
+      /* =======================================================================
+         Renderingsfunktioner
+         ======================================================================= */
+
+      function renderAll() {
+        const model = computeModel();
+        renderHeader(model);
+        renderHeroStats(model);
+        renderPieChart(model);
+        renderInspector(model);
+        renderSuggestions(model);
+        renderBreakdown(model);
+        renderExpenseList();
+        updateSubmitState(model);
+      }
+
+      /**
+       * Snabbrendering under inmatning utan att störa fokus i fälten.
+       */
+      function renderLiveUpdate() {
+        const model = computeModel();
+        renderHeroStats(model);
+        renderPieChart(model);
+        renderInspector(model);
+        renderSuggestions(model);
+        updateSubmitState(model);
+      }
+
+      /**
+       * Renderar den minimalistiska toppraden.
+       */
+      function renderHeader(model) {
+        dom.headerCapValue.textContent = formatKr(model.budgetCap);
+
+        const days = getDaysSince(state.lastResetAt);
+        const shortLabel = days === 0 ? 'Idag' : `${days} d`;
+        const dateNote = formatShortDate(state.lastResetAt);
+        const fullTooltip =
+          days === 0
+            ? `0 dagar sedan senaste nollställning (${dateNote})`
+            : days === 1
+              ? `1 dag sedan senaste nollställning (${dateNote})`
+              : `${days} dagar sedan senaste nollställning (${dateNote})`;
+
+        dom.resetAgeText.textContent = shortLabel;
+        dom.resetAgeText.setAttribute('title', fullTooltip);
+        dom.resetAgeText.setAttribute('aria-label', fullTooltip);
+      }
+
+      /**
+       * Renderar kvarvarande belopp, spenderat och live "Är det värt det?"-rad.
+       */
+      function renderHeroStats(model) {
+        const { budgetCap, totalSpent, remainingActual, remainingProjected, isOverActual, isOverProjected, preview } = model;
+
+        // Primär siffra visar faktiskt kvarvarande belopp (eller rött vid överskridning)
+        dom.heroRemaining.classList.remove('is-healthy', 'is-low', 'is-over');
+        const actualPctLeft = (remainingActual / budgetCap) * 100;
+
+        if (isOverActual) {
+          dom.heroRemaining.textContent = `-${formatKr(Math.abs(remainingActual))}`;
+          dom.heroRemaining.classList.add('is-over');
+          dom.heroRemainingSuffix.textContent = 'över budget';
+        } else {
+          dom.heroRemaining.textContent = formatKr(Math.max(0, remainingActual));
+          dom.heroRemainingSuffix.textContent = 'kvar';
+          dom.heroRemaining.classList.add(actualPctLeft < 15 ? 'is-low' : 'is-healthy');
+        }
+
+        dom.heroSpentMeta.textContent = `${formatKr(totalSpent)} spenderat`;
+
+        // Live förhandsvisningsrad medan användaren skriver belopp
+        dom.liveDeltaLine.classList.remove('visible', 'is-low', 'is-over');
+        if (!preview.active) {
+          dom.liveDeltaLine.innerHTML = '';
+          return;
+        }
+
+        const pctOfCap = (preview.amount / budgetCap) * 100;
+        const projPctLeft = (remainingProjected / budgetCap) * 100;
+        dom.liveDeltaLine.classList.add('visible');
+
+        if (isOverProjected) {
+          dom.liveDeltaLine.classList.add('is-over');
+          dom.liveDeltaLine.innerHTML = `
+            <span class="tabular">Över budget med <strong>${formatKr(Math.abs(remainingProjected))}</strong></span>
+            <span class="live-delta-pct tabular">-${formatPct(pctOfCap)}</span>
+          `;
+        } else {
+          if (projPctLeft < 15) {
+            dom.liveDeltaLine.classList.add('is-low');
+          }
+          dom.liveDeltaLine.innerHTML = `
+            <span class="tabular">Efter köp: <strong>${formatKr(Math.max(0, remainingProjected))} kvar</strong></span>
+            <span class="live-delta-pct tabular">-${formatPct(pctOfCap)}</span>
+          `;
+        }
+      }
+
+      /**
+       * Ritar om SVG-cirkeldiagrammet.
+       */
+      function renderPieChart(model) {
+        const cx = 100;
+        const cy = 100;
+        const r = 89;
+
+        const previewColor = model.isOverProjected ? OVER_COLOR : model.preview.color;
+        dom.previewHatchBg.setAttribute('fill', previewColor);
+        dom.previewHatchLine.setAttribute('stroke', previewColor);
+
+        dom.pieSvg.classList.toggle('is-over', model.isOverProjected);
+        dom.pieOuterRing.setAttribute(
+          'stroke',
+          model.isOverProjected ? 'rgba(239, 68, 68, 0.55)' : '#232a38'
+        );
+
+        dom.pieSlicesGroup.innerHTML = '';
+
+        const activeKey = hoveredKey || inspectedKey;
+        const validSlices = model.slices.filter((s) => s.shareOfCircle > 0.00001);
+
+        if (validSlices.length === 0) {
+          dom.pieSlicesGroup.appendChild(
+            createSvgEl('circle', {
+              cx,
+              cy,
+              r,
+              fill: KVAR_FILL,
+              stroke: KVAR_STROKE,
+              'stroke-width': 1.2
+            })
+          );
+          return;
+        }
+
+        const isSingle = validSlices.length === 1;
+        let currentDeg = 0;
+
+        validSlices.forEach((slice, idx) => {
+          const rawSweep = slice.shareOfCircle * 360;
+          const sweep = idx === validSlices.length - 1 ? Math.max(0.01, 360 - currentDeg) : Math.max(0.01, rawSweep);
+          const startDeg = currentDeg;
+          const endDeg = Math.min(360, currentDeg + sweep);
+          currentDeg = endDeg;
+
+          const isSelected = activeKey === slice.key;
+          const isDimmed = Boolean(activeKey) && !isSelected;
+
+          const fillVal = slice.type === 'preview' ? 'url(#previewHatch)' : slice.color;
+          const strokeVal =
+            slice.type === 'preview'
+              ? previewColor
+              : isSingle
+                ? (slice.type === 'kvar' ? KVAR_STROKE : 'none')
+                : '#141821';
+          const strokeWidth = slice.type === 'preview' ? 2 : isSingle ? 1.2 : 1.8;
+
+          let el;
+          if (sweep >= 359.95) {
+            el = createSvgEl('circle', {
+              cx,
+              cy,
+              r,
+              fill: fillVal,
+              stroke: strokeVal,
+              'stroke-width': strokeWidth
+            });
+          } else {
+            el = createSvgEl('path', {
+              d: describeSlicePath(cx, cy, r, startDeg, endDeg),
+              fill: fillVal,
+              stroke: strokeVal,
+              'stroke-width': strokeWidth,
+              'stroke-linejoin': 'round'
+            });
+          }
+
+          el.classList.add('pie-slice');
+          if (slice.type === 'preview') el.classList.add('is-preview');
+          if (isDimmed) el.classList.add('is-dimmed');
+
+          if (isSelected && sweep < 359.95) {
+            const midRad = (((startDeg + endDeg) / 2 - 90) * Math.PI) / 180;
+            const dx = (Math.cos(midRad) * 5).toFixed(2);
+            const dy = (Math.sin(midRad) * 5).toFixed(2);
+            el.setAttribute('transform', `translate(${dx}, ${dy})`);
+          }
+
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('role', 'button');
+          el.setAttribute(
+            'aria-label',
+            `${slice.label}: ${formatKr(slice.amount)} (${formatPct(slice.pctOfBudget)})`
+          );
+
+          el.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            inspectedKey = inspectedKey === slice.key ? null : slice.key;
+            hoveredKey = null;
+            renderLiveUpdate();
+            renderBreakdown(computeModel());
+          });
+
+          el.addEventListener('pointerenter', (ev) => {
+            if (ev.pointerType === 'mouse') {
+              hoveredKey = slice.key;
+              renderLiveUpdate();
+              renderBreakdown(computeModel());
+            }
+          });
+
+          el.addEventListener('pointerleave', (ev) => {
+            if (ev.pointerType === 'mouse' && hoveredKey === slice.key) {
+              hoveredKey = null;
+              renderLiveUpdate();
+              renderBreakdown(computeModel());
+            }
+          });
+
+          el.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              inspectedKey = inspectedKey === slice.key ? null : slice.key;
+              renderLiveUpdate();
+              renderBreakdown(computeModel());
+            }
+          });
+
+          dom.pieSlicesGroup.appendChild(el);
+        });
+      }
+
+      /**
+       * Renderar den kompakta detaljraden under cirkeln.
+       */
+      function renderInspector(model) {
+        const activeKey = hoveredKey || inspectedKey;
+        let target = activeKey ? model.slices.find((s) => s.key === activeKey) : null;
+
+        if (inspectedKey && !model.slices.some((s) => s.key === inspectedKey)) {
+          inspectedKey = null;
+        }
+
+        if (!target && model.preview.active) {
+          target = model.slices.find((s) => s.key === 'preview') || null;
+        }
+
+        if (!target) {
+          dom.sliceInspector.innerHTML =
+            state.expenses.length > 0
+              ? '<span class="slice-hint">Tryck på en del i cirkeln för exakt belopp</span>'
+              : `<span class="slice-hint tabular">Hela cirkeln är ${formatKr(model.budgetCap)}</span>`;
+          return;
+        }
+
+        const isOverPreview = target.type === 'preview' && model.isOverProjected;
+        const dotStyle =
+          target.type === 'kvar'
+            ? `background:${KVAR_FILL};border:1.5px solid #64748b;`
+            : `background:${target.color};`;
+
+        const labelPrefix = target.type === 'preview' ? 'Förhandsvisning · ' : '';
+
+        dom.sliceInspector.innerHTML = `
+          <div class="slice-pill-content${isOverPreview ? ' is-over' : ''}">
+            <span class="slice-dot" style="${dotStyle}"></span>
+            <span class="slice-pill-name">${escapeHtml(labelPrefix + target.label)}</span>
+            <span class="slice-pill-val tabular">${formatKr(target.amount)}</span>
+            <span class="slice-pill-pct tabular">${formatPct(target.pctOfBudget)}</span>
+          </div>
+        `;
+      }
+
+      /**
+       * Visar användarens egna tidigare kategorier från nuvarande period som snabbknappar.
+       * Helt dold när inga köp är loggade.
+       */
+      function renderSuggestions(model) {
+        if (model.categories.length === 0) {
+          dom.suggestionsRow.classList.remove('visible');
+          dom.suggestionsRow.innerHTML = '';
+          return;
+        }
+
+        const currentTypedNorm = normalizeCategory(dom.categoryInput.value);
+        dom.suggestionsRow.classList.add('visible');
+        dom.suggestionsRow.innerHTML = '';
+
+        model.categories.forEach((cat) => {
+          const isMatch = currentTypedNorm && normalizeCategory(cat.label) === currentTypedNorm;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'suggestion-pill' + (isMatch ? ' is-active' : '');
+          btn.style.setProperty('--pill-color', cat.color);
+          btn.innerHTML = `
+            <span class="suggestion-dot" style="background:${cat.color}"></span>
+            <span>${escapeHtml(cat.label)}</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            dom.categoryInput.value = cat.label;
+            hideFormError();
+            renderLiveUpdate();
+            if (!dom.amountInput.value.trim()) {
+              dom.amountInput.focus();
+            }
+          });
+
+          dom.suggestionsRow.appendChild(btn);
+        });
+      }
+
+      /**
+       * Renderar kategorifördelningen (dold när inga köp finns för en ren vy).
+       */
+      function renderBreakdown(model) {
+        if (model.categories.length === 0) {
+          dom.breakdownCard.classList.remove('visible');
+          dom.summaryList.innerHTML = '';
+          return;
+        }
+
+        const activeKey = hoveredKey || inspectedKey;
+        const usedPct = (model.totalSpent / model.budgetCap) * 100;
+
+        dom.breakdownCard.classList.add('visible');
+        dom.breakdownMeta.textContent = `${formatPct(usedPct)} använt`;
+        dom.summaryList.innerHTML = '';
+
+        model.categories.forEach((cat) => {
+          const sliceKey = cat.key;
+          const pct = (cat.amount / model.budgetCap) * 100;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'summary-row' + (activeKey === sliceKey ? ' is-selected' : '');
+
+          const countHtml = cat.count > 1 ? `<span class="summary-count">${cat.count} st</span>` : '';
+
+          btn.innerHTML = `
+            <span class="summary-left">
+              <span class="summary-dot" style="background:${cat.color}"></span>
+              <span class="summary-name">${escapeHtml(cat.label)}</span>
+              ${countHtml}
+            </span>
+            <span class="summary-right tabular">
+              <span class="summary-amount">${formatKr(cat.amount)}</span>
+              <span class="summary-pct">${formatPct(pct)}</span>
+            </span>
+          `;
+
+          btn.addEventListener('click', () => {
+            inspectedKey = inspectedKey === sliceKey ? null : sliceKey;
+            hoveredKey = null;
+            renderLiveUpdate();
+            renderBreakdown(computeModel());
+          });
+
+          dom.summaryList.appendChild(btn);
+        });
+      }
+
+      /**
+       * Renderar den kronologiska historiklistan över loggade köp.
+       */
+      function renderExpenseList() {
+        const count = state.expenses.length;
+        dom.expenseCountMeta.textContent = `${count} st`;
+        dom.expenseList.innerHTML = '';
+
+        if (count === 0) {
+          dom.expenseList.innerHTML =
+            '<div class="empty-state">Inga köp loggade än. Skriv belopp och kategori ovan för att se hur cirkeln påverkas.</div>';
+          return;
+        }
+
+        const sorted = [...state.expenses].sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        );
+
+        sorted.forEach((item) => {
+          const color = getCategoryColor(item.category, true);
+          const row = document.createElement('div');
+          row.className = 'expense-item';
+
+          const timeLabel = formatExpenseTime(item.timestamp);
+          const subHtml = item.note
+            ? `<span class="expense-note">${escapeHtml(item.note)}</span><span>·</span><span class="expense-time">${escapeHtml(timeLabel)}</span>`
+            : `<span class="expense-time">${escapeHtml(timeLabel)}</span>`;
+
+          row.innerHTML = `
+            <div class="expense-left">
+              <span class="expense-dot" style="background:${color}"></span>
+              <div class="expense-meta">
+                <div class="expense-cat">${escapeHtml(item.category)}</div>
+                <div class="expense-sub">${subHtml}</div>
+              </div>
+            </div>
+            <div class="expense-right">
+              <span class="expense-amount tabular">${formatKr(item.amount)}</span>
+              <button type="button" class="btn-delete" aria-label="Ta bort ${escapeHtml(item.category)} ${formatKr(item.amount)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+              </button>
+            </div>
+          `;
+
+          row.querySelector('.btn-delete').addEventListener('click', () => deleteExpense(item.id));
+          dom.expenseList.appendChild(row);
+        });
+      }
+
+      /**
+       * Aktiverar/inaktiverar Lägg till-knappen utifrån om giltigt belopp finns.
+       */
+      function updateSubmitState(model) {
+        dom.submitBtn.disabled = !model.preview.active;
+      }
+
+      /* =======================================================================
+         Användaråtgärder: Lägg till, radera, ångra, ändra tak, nollställ
+         ======================================================================= */
+
+      function showFormError(msg) {
+        dom.formError.textContent = msg;
+        dom.formError.classList.add('visible');
+      }
+
+      function hideFormError() {
+        dom.formError.textContent = '';
+        dom.formError.classList.remove('visible');
+      }
+
+      function handleAddExpense(ev) {
+        ev.preventDefault();
+        hideFormError();
+
+        const amount = parseAmount(dom.amountInput.value);
+        if (amount <= 0) {
+          showFormError('Ange ett belopp större än 0 kr.');
+          dom.amountInput.focus();
+          return;
+        }
+
+        const rawCategory = dom.categoryInput.value.trim();
+        if (!rawCategory) {
+          showFormError('Skriv en kategori för kostnaden.');
+          dom.categoryInput.focus();
+          return;
+        }
+
+        const finalCategory = resolveCanonicalCategory(rawCategory);
+        getCategoryColor(finalCategory, true);
+
+        const note = dom.noteInput.value.trim();
+        const newExpense = {
+          id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          amount,
+          category: finalCategory,
+          note,
+          timestamp: new Date().toISOString()
+        };
+
+        state.expenses.unshift(newExpense);
+        saveState();
+
+        // Rensa fält och fäll ihop tomt noteringsfält
+        dom.amountInput.value = '';
+        dom.categoryInput.value = '';
+        dom.noteInput.value = '';
+        if (isNoteOpen) {
+          toggleNoteField(false);
+        }
+
+        inspectedKey = `cat:${normalizeCategory(finalCategory)}`;
+        renderAll();
+        showToast(`Lade till ${formatKr(amount)} · ${finalCategory}`, false);
+      }
+
+      function deleteExpense(id) {
+        const idx = state.expenses.findIndex((e) => e.id === id);
+        if (idx === -1) return;
+
+        lastDeletedExpense = state.expenses[idx];
+        lastDeletedIndex = idx;
+        state.expenses.splice(idx, 1);
+        saveState();
+        renderAll();
+
+        showToast(
+          `Tog bort ${lastDeletedExpense.category} (${formatKr(lastDeletedExpense.amount)})`,
+          true
+        );
+      }
+
+      function undoDelete() {
+        if (!lastDeletedExpense) return;
+        const insertAt = Math.min(Math.max(0, lastDeletedIndex), state.expenses.length);
+        state.expenses.splice(insertAt, 0, lastDeletedExpense);
+        lastDeletedExpense = null;
+        lastDeletedIndex = -1;
+        saveState();
+        hideToast();
+        renderAll();
+      }
+
+      function toggleNoteField(forceState) {
+        isNoteOpen = typeof forceState === 'boolean' ? forceState : !isNoteOpen;
+        dom.noteRow.classList.toggle('visible', isNoteOpen);
+        dom.noteToggleBtn.classList.toggle('is-open', isNoteOpen);
+        dom.noteToggleBtn.setAttribute('aria-expanded', String(isNoteOpen));
+        dom.noteToggleText.textContent = isNoteOpen ? '− Notering' : '+ Notering';
+        if (isNoteOpen) {
+          dom.noteInput.focus();
+        }
+      }
+
+      function showToast(message, withUndo) {
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        dom.toastText.textContent = message;
+        dom.toastUndoBtn.style.display = withUndo ? 'inline-flex' : 'none';
+        dom.toastWrap.classList.add('visible');
+
+        toastTimer = setTimeout(() => {
+          hideToast();
+          if (withUndo) {
+            lastDeletedExpense = null;
+            lastDeletedIndex = -1;
+          }
+        }, 4000);
+      }
+
+      function hideToast() {
+        dom.toastWrap.classList.remove('visible');
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+      }
+
+      /* =======================================================================
+         Modals: Ändra budgettak & Nollställ period
+         ======================================================================= */
+
+      function openBudgetModal() {
+        dom.budgetCapInput.value = String(state.budgetCap).replace('.', ',');
+        dom.budgetModalError.textContent = '';
+        dom.budgetModalError.classList.remove('visible');
+        dom.budgetModal.classList.add('open');
+        setTimeout(() => {
+          dom.budgetCapInput.focus();
+          dom.budgetCapInput.select();
+        }, 40);
+      }
+
+      function closeBudgetModal() {
+        dom.budgetModal.classList.remove('open');
+      }
+
+      function handleSaveBudgetCap(ev) {
+        ev.preventDefault();
+        const newCap = parseAmount(dom.budgetCapInput.value);
+        if (newCap < 1) {
+          dom.budgetModalError.textContent = 'Ange ett budgettak på minst 1 kr.';
+          dom.budgetModalError.classList.add('visible');
+          dom.budgetCapInput.focus();
+          return;
+        }
+        state.budgetCap = newCap;
+        saveState();
+        closeBudgetModal();
+        renderAll();
+        showToast(`Budgettak ändrat till ${formatKr(newCap)}`, false);
+      }
+
+      function openResetModal() {
+        const count = state.expenses.length;
+        dom.resetModalDesc.textContent =
+          count > 0
+            ? `Alla ${count} loggade köp tas bort och räknaren börjar om från idag. Ditt budgettak (${formatKr(state.budgetCap)}) behålls.`
+            : `Räknaren nollställs till idag. Ditt budgettak (${formatKr(state.budgetCap)}) behålls.`;
+        dom.resetModal.classList.add('open');
+      }
+
+      function closeResetModal() {
+        dom.resetModal.classList.remove('open');
+      }
+
+      function confirmReset() {
+        state.expenses = [];
+        state.categoryColors = {};
+        state.lastResetAt = new Date().toISOString();
+        inspectedKey = null;
+        hoveredKey = null;
+        lastDeletedExpense = null;
+        saveState();
+        closeResetModal();
+        renderAll();
+        showToast('Perioden nollställd', false);
+      }
+
+      /* =======================================================================
+         Händelselyssnare
+         ======================================================================= */
+
+      dom.expenseForm.addEventListener('submit', handleAddExpense);
+
+      dom.amountInput.addEventListener('input', () => {
+        hideFormError();
+        renderLiveUpdate();
+      });
+
+      dom.categoryInput.addEventListener('input', () => {
+        hideFormError();
+        renderLiveUpdate();
+      });
+
+      dom.noteToggleBtn.addEventListener('click', () => toggleNoteField());
+
+      // Avmarkera vald tårtbit om användaren trycker utanför cirkel/fördelning
+      document.addEventListener('click', (ev) => {
+        if (
+          inspectedKey &&
+          !ev.target.closest('.pie-svg') &&
+          !ev.target.closest('.summary-list')
+        ) {
+          inspectedKey = null;
+          renderLiveUpdate();
+          renderBreakdown(computeModel());
+        }
+      });
+
+      // Modaler
+      dom.openBudgetModalBtn.addEventListener('click', openBudgetModal);
+      dom.cancelBudgetModalBtn.addEventListener('click', closeBudgetModal);
+      dom.budgetModalForm.addEventListener('submit', handleSaveBudgetCap);
+      dom.budgetModal.addEventListener('click', (ev) => {
+        if (ev.target === dom.budgetModal) closeBudgetModal();
+      });
+
+      dom.openResetModalBtn.addEventListener('click', openResetModal);
+      dom.cancelResetModalBtn.addEventListener('click', closeResetModal);
+      dom.confirmResetBtn.addEventListener('click', confirmReset);
+      dom.resetModal.addEventListener('click', (ev) => {
+        if (ev.target === dom.resetModal) closeResetModal();
+      });
+
+      // Ångra-knapp i toast
+      dom.toastUndoBtn.addEventListener('click', undoDelete);
+
+      // Stäng modaler med Escape
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          closeBudgetModal();
+          closeResetModal();
+        }
+      });
+
+      // Uppdatera dag-räknaren automatiskt när appen öppnas en ny dag
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          renderHeader(computeModel());
+        }
+      });
+
+      /* =======================================================================
+         Initiering
+         ======================================================================= */
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
